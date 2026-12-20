@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slingline Fjord — glacier rescue flight game</title>
+<meta name="description" content="Slingline Fjord: glacier rescue flying with a swinging sling load. 14 sorties, 28 objectives, 4 aircraft, 18 upgrades, 20 achievements, 8 gauges.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- Flight HUD: big numerals top-left, objective top-centre, 8 gauges below -->
+<div id="hud" class="hidden">
+  <div id="primary-numbers" aria-label="Altitude speed heading">
+    <div class="primary"><span class="primary-label">ALT m</span><span id="hud-alt">0</span></div>
+    <div class="primary"><span class="primary-label">SPD kt</span><span id="hud-spd">0</span></div>
+    <div class="primary"><span class="primary-label">HDG</span><span id="hud-hdg">000°</span></div>
+  </div>
+  <div id="objective-pill">
+    <div id="objective-title">Objective</div>
+    <div id="objective-sub"></div>
+  </div>
+  <div id="banner"></div>
+  <div id="hint"></div>
+  <div id="warn"></div>
+  <div id="load-chip"></div>
+  <div id="papi">
+    <span class="papi-light white"></span><span class="papi-light white"></span>
+    <span class="papi-light red"></span><span class="papi-light red"></span>
+    <span class="papi-label">PAPI On slope</span>
+  </div>
+  <canvas id="minimap" width="168" height="210"></canvas>
+  <div id="throttle-gauge"><div id="throttle-fill"></div><span>THR</span></div>
+  <div id="gauge-strip"></div>
+</div>
+
+<!-- Menu / mission board / hangar / results overlay -->
+<div id="overlay"></div>
+<div id="toast"></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
