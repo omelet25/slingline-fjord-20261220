@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Slingline Fjord — glacier rescue flight game</title>
 <meta name="description" content="Slingline Fjord: glacier rescue flying with a swinging sling load. 14 sorties, 28 objectives, 4 aircraft, 18 upgrades, 20 achievements, 8 gauges.">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="hud-menu-stylesheet.css">
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -30,7 +30,7 @@
     <span class="papi-light red"></span><span class="papi-light red"></span>
     <span class="papi-label">PAPI On slope</span>
   </div>
-  <canvas id="minimap" width="168" height="210"></canvas>
+  <canvas id="minimap" width="184" height="230"></canvas>
   <div id="throttle-gauge"><div id="throttle-fill"></div><span>THR</span></div>
   <div id="gauge-strip"></div>
 </div>
@@ -39,6 +39,6 @@
 <div id="overlay"></div>
 <div id="toast"></div>
 
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/game-loop-entry.js"></script>
 </body>
 </html>

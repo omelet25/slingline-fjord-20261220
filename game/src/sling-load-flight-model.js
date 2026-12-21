@@ -1,8 +1,10 @@
 // Slingline Fjord — flight model and the signature sling-load pendulum.
 // The load hangs on a cable under the belly; it swings as a true pendulum,
 // drags the aircraft sideways, raises the stall speed and must be damped
-// by gentle flying before it can be set down. 14 sorties · 28 objectives.
-import { terrainHeight, surfaceKind, WORLD } from './world.js';
+// by gentle flying before it can be set down. The close chase camera is
+// framed so aircraft, cable, load and target stay visible together.
+// 14 sorties · 28 objectives · 4 aircraft · 18 upgrades.
+import { terrainHeight, surfaceKind, WORLD } from './glacier-fjord-world.js';
 
 export const GRAVITY = 9.81;
 

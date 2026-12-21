@@ -1,16 +1,16 @@
 // Slingline Fjord — main loop, cameras, dynamic scene (aircraft, swinging
 // sling load, objective rings, rain) and sortie flow.
 // 14 sorties · 28 objectives · 4 aircraft · 18 upgrades · 20 achievements · 8 gauges.
-import { AIRCRAFT, ACHIEVEMENTS, SORTIES, UPGRADES, WEATHERS } from './data.js';
-import { handlingFor, loadSwingDegrees, newPlaneState, stepFlight, toggleLoad } from './flight.js';
-import { Hud } from './hud.js';
-import { Input } from './input.js';
+import { AIRCRAFT, ACHIEVEMENTS, SORTIES, UPGRADES, WEATHERS } from './data-14-sorties-4-aircraft-18-upgrades.js';
+import { handlingFor, loadSwingDegrees, newPlaneState, stepFlight, toggleLoad } from './sling-load-flight-model.js';
+import { Hud } from './hud-8-instruments.js';
+import { Input } from './keyboard-mouse-controls.js';
 import { achievementsFor, checkObjective, currentObjective, landingGrade,
-         newSortieRun, papiState, scoreSortie } from './missions.js';
-import { buildAircraft, GeoBuilder, Renderer } from './render3d.js';
-import { SoundEngine } from './audio.js';
-import { renderBoard, renderHangar, renderMenu, renderPause, renderResults } from './ui.js';
-import { terrainHeight, WORLD } from './world.js';
+         newSortieRun, papiState, scoreSortie } from './sortie-targets-scoring.js';
+import { buildAircraft, GeoBuilder, Renderer } from './fjord-3d-renderer.js';
+import { SoundEngine } from './procedural-audio.js';
+import { renderBoard, renderHangar, renderMenu, renderPause, renderResults } from './menu-board-hangar-screens.js';
+import { terrainHeight, WORLD } from './glacier-fjord-world.js';
 
 const canvas = document.querySelector('#scene');
 const overlay = document.querySelector('#overlay');
@@ -211,14 +211,15 @@ function buildDynamicScene() {
   for (let i = 1; i <= 7; i++)
     g.sphere([WORLD.runway.x, 24.5, WORLD.runway.z + WORLD.runway.length / 2 + i * 62],
              1.7, [1.0, 0.88, 0.55], 8);
-  // Birds circling the bridge.
-  for (let i = 0; i < 7; i++) {
+  // Birds circling the bridge and the glacier snout.
+  for (let i = 0; i < 15; i++) {
     const a = time * 0.22 + i * 0.9;
     const bx = Math.cos(a) * (180 + i * 26), bz = -60 + Math.sin(a) * (150 + i * 20);
-    const by = 215 + Math.sin(time * 1.3 + i) * 9;
+    const by = 215 + Math.sin(time * 1.3 + i) * 9 + (i % 4) * 13;
     const flap = Math.sin(time * 9 + i * 2) * 0.55;
-    g.box([bx - 3.4, by, bz], [3.6, 0.22, 1.1], DARK, [0, -a, flap]);
-    g.box([bx + 3.4, by, bz], [3.6, 0.22, 1.1], DARK, [0, -a, -flap]);
+    g.box([bx - 4.4, by, bz], [4.6, 0.26, 1.3], DARK, [0, -a, flap]);
+    g.box([bx + 4.4, by, bz], [4.6, 0.26, 1.3], DARK, [0, -a, -flap]);
+    g.box([bx, by - 0.4, bz], [1.1, 0.7, 2.6], WHITE, [0, -a, 0]);
   }
   // The aircraft and its swinging sling load.
   const belly = buildAircraft(g, plane, spec, time);
@@ -238,11 +239,11 @@ function buildDynamicScene() {
   if (weather.rain) {
     let seed = 424242;
     const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    for (let i = 0; i < 260; i++) {
-      const rx = plane.x + (rand() - 0.5) * 340;
-      const rz = plane.z + (rand() - 0.5) * 340;
-      const ry = plane.y - 40 + ((rand() * 160 + time * 95) % 160);
-      g.beam([rx, ry, rz], [rx + 1.9, ry + 8, rz + 0.9], 0.09, [0.78, 0.87, 0.96]);
+    for (let i = 0; i < 440; i++) {
+      const rx = plane.x + (rand() - 0.5) * 360;
+      const rz = plane.z + (rand() - 0.5) * 360;
+      const ry = plane.y - 46 + ((rand() * 170 + time * 95) % 170);
+      g.beam([rx, ry, rz], [rx + 2.4, ry + 10.5, rz + 1.1], 0.13, [0.82, 0.90, 0.97]);
     }
   }
   return g.arrays();
@@ -252,14 +253,8 @@ function buildDynamicScene() {
 function updateCamera(dt) {
   const fwd = [Math.sin(plane.heading), 0, -Math.cos(plane.heading)];
   const right = [Math.cos(plane.heading), 0, Math.sin(plane.heading)];
-  let eye, target, fov = 1.02 + Math.min(0.22, plane.speed * 0.0016);
-  if (shotMode === 'cover') {
-    eye = [plane.x + right[0] * 48 - fwd[0] * 34,
-           plane.y + 12,
-           plane.z + right[2] * 48 - fwd[2] * 34];
-    target = [plane.x + fwd[0] * 38, plane.y - 9, plane.z + fwd[2] * 38];
-    fov = 0.98;
-  } else if (screen !== 'flying' && screen !== 'paused') {
+  let eye, target, fov = 1.02 + Math.min(0.14, plane.speed * 0.001);
+  if (screen !== 'flying' && screen !== 'paused') {
     // Slow scenic drift for menu screens: strip, fjord and glacier beyond.
     const a = time * 0.016;
     eye = [-760 + Math.sin(a) * 130, 210 + Math.sin(time * 0.05) * 26, 1560];
@@ -275,12 +270,21 @@ function updateCamera(dt) {
     target = [plane.x, plane.y, plane.z];
     fov = 0.62;
   } else {
-    const dist = 40 * input.zoom, height = 12.5 * input.zoom;
+    // Close, low chase camera, offset to starboard so the aircraft flies
+    // on the left third and the swinging sling load, the ground target
+    // and the terrain ahead all stay in frame while you work.
+    const dist = 28.5 * input.zoom, height = 8 * input.zoom;
     const yaw = plane.heading + input.lookYaw;
     const back = [Math.sin(yaw), 0, -Math.cos(yaw)];
-    eye = [plane.x - back[0] * dist, plane.y + height + input.lookPitch * 26,
-           plane.z - back[2] * dist];
-    target = [plane.x + fwd[0] * 90, plane.y + 2, plane.z + fwd[2] * 90];
+    const side = [Math.cos(yaw), 0, Math.sin(yaw)];
+    eye = [plane.x - back[0] * dist + side[0] * 9,
+           plane.y + height + input.lookPitch * 26,
+           plane.z - back[2] * dist + side[2] * 9];
+    eye[1] = Math.max(eye[1], terrainHeight(eye[0], eye[2]) + 5);
+    target = [plane.x + fwd[0] * 46, plane.y - 19, plane.z + fwd[2] * 46];
+    // On the ground or low over the strip, level the view instead of
+    // aiming the camera under the terrain.
+    target[1] = Math.max(target[1], terrainHeight(target[0], target[2]) + 7);
   }
   const k = shotMode ? 1 : Math.min(1, dt * 4.2);
   camEye = camEye.map((v, i) => v + (eye[i] - v) * k);
@@ -398,11 +402,11 @@ function setupShot(mode) {
     run.objectiveIndex = 1;
     weather = WEATHERS.dusk;
     plane = newPlaneState(spec);
-    Object.assign(plane, { x: -128, y: 250, z: 352, heading: 0.20, pitch: 0.03,
-                           roll: -0.16, speed: 54, throttle: 0.72, onGround: false,
+    Object.assign(plane, { x: -408, y: 218, z: 88, heading: 1.12, pitch: 0.03,
+                           roll: -0.20, speed: 54, throttle: 0.72, onGround: false,
                            windNow: 5.2 });
     plane.load = { name: 'Cable reels', mass: 560, swingX: 0.17, swingZ: -0.10,
-                   velX: 0, velZ: 0, x: plane.x + 4, y: plane.y - 19, z: plane.z + 3 };
+                   velX: 0, velZ: 0, x: plane.x + 7, y: plane.y - 19, z: plane.z - 3 };
     screen = 'flying';
     hudRoot.classList.remove('hidden');
     overlay.innerHTML = '';
@@ -413,11 +417,11 @@ function setupShot(mode) {
     run.objectiveIndex = 1;
     weather = WEATHERS.storm;
     plane = newPlaneState(spec);
-    Object.assign(plane, { x: WORLD.runway.x + 14, y: 118, z: 1780, heading: 0.02,
-                           pitch: -0.05, roll: 0.10, speed: 44, throttle: 0.58,
+    Object.assign(plane, { x: WORLD.runway.x + 34, y: 85, z: 1406, heading: -0.04,
+                           pitch: -0.05, roll: 0.14, speed: 44, throttle: 0.58,
                            onGround: false, fuel: 190, windNow: 13.5 });
     plane.load = { name: 'Relay battery', mass: 380, swingX: -0.22, swingZ: 0.08,
-                   velX: 0, velZ: 0, x: plane.x - 5, y: plane.y - 19, z: plane.z };
+                   velX: 0, velZ: 0, x: plane.x - 4, y: plane.y - 19, z: plane.z - 6 };
     screen = 'flying';
     hudRoot.classList.remove('hidden');
     overlay.innerHTML = '';
@@ -425,6 +429,9 @@ function setupShot(mode) {
     hud.update(0, plane, run, currentObjective(run), handling);
   } else if (mode === 'board') {
     showScreen('board');
+    plane = newPlaneState(spec);
+  } else if (mode === 'hangar') {
+    showScreen('hangar');
     plane = newPlaneState(spec);
   } else if (mode === 'menu') {
     showScreen('menu');

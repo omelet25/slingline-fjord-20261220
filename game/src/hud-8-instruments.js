@@ -1,10 +1,10 @@
 // Slingline Fjord — HUD: big altitude / speed / heading numerals, the
 // 8-gauge instrument strip, objective banner, PAPI lights and a fjord map.
 // Panels stay small and translucent so the aircraft and terrain own the frame.
-import { GAUGES } from './data.js';
-import { headingDegrees, loadSwingDegrees } from './flight.js';
-import { objectiveBearing, objectiveDistance, papiState } from './missions.js';
-import { channelCenterX, LANDMARKS } from './world.js';
+import { GAUGES } from './data-14-sorties-4-aircraft-18-upgrades.js';
+import { headingDegrees, loadSwingDegrees } from './sling-load-flight-model.js';
+import { objectiveBearing, objectiveDistance, papiState } from './sortie-targets-scoring.js';
+import { channelCenterX, LANDMARKS } from './glacier-fjord-world.js';
 
 export class Hud {
   constructor(root) {
@@ -100,7 +100,7 @@ export class Hud {
     this.drawMap(plane, objective);
   }
   drawMap(plane, objective) {
-    const ctx = this.mapCtx, W = 168, H = 210;
+    const ctx = this.mapCtx, W = 184, H = 230;
     const px = (x) => (x + 2300) / 4600 * W;
     const pz = (z) => (z + 2300) / 4600 * H;
     ctx.clearRect(0, 0, W, H);
@@ -118,19 +118,25 @@ export class Hud {
     // Glacier cap.
     ctx.fillStyle = 'rgba(220,238,250,0.95)';
     ctx.fillRect(px(-380), pz(-2250), px(380) - px(-380), pz(-1280) - pz(-2250));
-    ctx.fillStyle = 'rgba(30,70,110,0.95)';
-    ctx.font = '700 10px system-ui, sans-serif';
-    ctx.fillText('GLACIER', px(-210), pz(-1780));
-    // Landmarks.
-    ctx.font = '9px system-ui, sans-serif';
+    // Landmark dots, then labels on dark pills so every word stays
+    // inside the map and readable over ice, water and shore alike.
     for (const mark of LANDMARKS) {
       ctx.fillStyle = '#ffd27a';
-      ctx.beginPath(); ctx.arc(px(mark.x), pz(mark.z), 2.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px(mark.x), pz(mark.z), 2.6, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.fillText('STRIP', px(-520) + 5, pz(900));
-    ctx.fillText('BRIDGE', px(0) + 5, pz(-60));
-    ctx.fillText('LIGHT', px(430) + 5, pz(1180));
+    ctx.font = '800 11px system-ui, sans-serif';
+    const label = (text, x, y, align = 'left') => {
+      const w = ctx.measureText(text).width + 10;
+      const lx = align === 'right' ? x - w : x;
+      ctx.fillStyle = 'rgba(6,18,34,0.88)';
+      ctx.beginPath(); ctx.roundRect(lx, y - 11, w, 16, 5); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(text, lx + 5, y + 1);
+    };
+    label('GLACIER', px(-330), pz(-1650));
+    label('BRIDGE', px(0) + 8, pz(-60));
+    label('STRIP', px(-520) - 8, pz(900), 'right');
+    label('LIGHT', px(430) + 8, pz(1180));
     if (objective) {
       ctx.strokeStyle = '#ff7a1a'; ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.arc(px(objective.x), pz(objective.z), 7, 0, Math.PI * 2); ctx.stroke();

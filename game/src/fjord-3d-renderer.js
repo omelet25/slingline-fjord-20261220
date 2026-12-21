@@ -2,7 +2,7 @@
 // lighthouse, village, the aircraft and its swinging sling load, objective
 // rings and storm rain. One lambert + distance-fog shader, vertex colours,
 // limited palette (deep blue, ice white, dusk orange) for a unified look.
-import { buildTerrainMesh, pinePositions, terrainHeight, WORLD } from './world.js';
+import { buildTerrainMesh, channelCenterX, pinePositions, terrainHeight, WORLD } from './glacier-fjord-world.js';
 
 const VERT = `#version 300 es
 layout(location=0) in vec3 aPos;
@@ -25,10 +25,35 @@ uniform vec3 uSun; uniform vec3 uCam; uniform vec3 uFog;
 uniform float uFogNear; uniform float uFogFar; uniform float uAmbient;
 uniform float uAlpha; uniform float uEmissive;
 out vec4 outColor;
+float hash21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1, 0)), u.x),
+             mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), u.x), u.y);
+}
 void main(){
   vec3 n = normalize(vNor);
   float diff = max(dot(n, normalize(uSun)), 0.0);
   vec3 lit = vCol * (uAmbient + (1.0-uAmbient) * diff) + vCol * uEmissive;
+  // Ground grain: two noise octaves so meadow, rock and ice read as
+  // textured surfaces instead of flat colour at flying distance.
+  float grain = vnoise(vWorld.xz * 0.085) * 0.58 + vnoise(vWorld.xz * 0.34) * 0.42;
+  lit *= 0.72 + 0.56 * grain;
+  // Rock strata bands on steep faces, so the fjord walls read as
+  // layered stone instead of smooth grey.
+  if (n.y < 0.78) {
+    float strata = sin(vWorld.y * 0.42 + grain * 5.0);
+    lit *= 0.90 + 0.10 * strata;
+  }
+  // Wind lanes and wave sparkle on the fjord water.
+  if (vWorld.y < 3.0 && vCol.b > vCol.r + 0.18) {
+    float wave = sin(vWorld.x * 0.34 + vWorld.z * 0.15 + sin(vWorld.z * 0.09) * 3.2
+                     + vnoise(vWorld.xz * 0.03) * 4.0);
+    float lane = vnoise(vec2(vWorld.x * 0.012, vWorld.z * 0.05));
+    lit += vec3(0.028, 0.045, 0.055) * smoothstep(0.35, 0.95, wave);
+    lit *= 0.86 + 0.28 * lane;
+  }
   float d = distance(uCam, vWorld);
   float f = smoothstep(uFogNear, uFogFar, d);
   outColor = vec4(mix(lit, uFog, f), uAlpha);
@@ -250,8 +275,8 @@ export function buildStaticScene() {
         + (Math.abs(x) < 330 ? (1 - Math.pow(x / 330, 2)) * -62 + 70 : 8 + (Math.abs(x) - 330) * 0.28);
       const p = [x, deckY + y - 62 + 62, tz];
       p[1] = deckY + (Math.abs(x) < 330 ? 70 - (1 - Math.pow(x / 330, 2)) * 62 : 8 + (Math.abs(x) - 330) * 0.30);
-      g.beam(prev, p, 0.55, DARK);
-      if (i % 2 === 0) g.beam([x, p[1], tz], [x, deckY + 3, tz], 0.32, DARK);
+      g.beam(prev, p, 0.62, DARK);
+      g.beam([x, p[1], tz], [x, deckY + 3, tz], 0.42, DARK);
       prev = p;
     }
   }
@@ -314,18 +339,73 @@ export function buildStaticScene() {
     g.box([x, y + s * 0.3, z], [s, s * (0.5 + rand() * 0.8), s * 0.8],
           [0.86, 0.93, 0.99], [rand() * 0.5 - 0.25, rand() * 3, rand() * 0.5 - 0.25]);
   }
-  // Pine forest.
-  for (const p of pinePositions(430)) {
-    g.cone([p.x, p.y + 2 * p.s, p.z], 5.4 * p.s, 17 * p.s, PINE, 6);
-    g.cone([p.x, p.y + 10 * p.s, p.z], 3.7 * p.s, 12 * p.s, [0.13, 0.36, 0.21], 6);
+  // Bridge deck edge lights and centreline dashes, so the span reads
+  // as a built road from the air.
+  for (let x = -532; x <= 532; x += 56) {
+    g.sphere([x, deckY + 5.5, -73], 1.5, [1.0, 0.72, 0.30], 6);
+    g.sphere([x, deckY + 5.5, -47], 1.5, [1.0, 0.72, 0.30], 6);
+    g.box([x + 14, deckY + 3.4, -60], [9, 0.3, 1.1], WHITE);
   }
-  // Clouds: flattened white clusters drifting high over the fjord.
-  for (let i = 0; i < 15; i++) {
-    const x = (rand() - 0.5) * 4200, z = (rand() - 0.5) * 4200, y = 780 + rand() * 240;
+  // Two work trucks crossing the bridge deck.
+  for (const [tx, dir, col] of [[190, 1, ORANGE], [-215, -1, WHITE]]) {
+    g.box([tx, deckY + 7.5, -60 + dir * 6], [13, 4.2, 4.6], col);
+    g.box([tx + dir * 16, deckY + 6.4, -60 + dir * 6], [5.5, 3.4, 4.4], DARK);
+    g.box([tx + dir * 16.5, deckY + 8.6, -60 + dir * 6], [4.6, 1.6, 4.0], [0.55, 0.75, 0.88]);
+    for (const wx of [-9, 9, 19]) for (const wz of [-4.4, 4.4])
+      g.cylinder([tx + dir * wx, deckY + 3.6, -60 + dir * 6 + wz], 1.9, 1.9, 1.1,
+                 DARK, [Math.PI / 2, 0, 0], 10);
+  }
+  // Navigation buoys marking the channel, lit orange.
+  for (let i = 0; i < 11; i++) {
+    const bz = -1050 + i * 285, bx = channelCenterX(bz) + (i % 2 ? 150 : -150);
+    if (terrainHeight(bx, bz) > 5) continue;
+    g.cone([bx, WORLD.waterY, bz], 4.6, 9, ORANGE, 8);
+    g.cylinder([bx, WORLD.waterY + 11, bz], 0.5, 0.5, 6, DARK, [0, 0, 0], 6);
+    g.sphere([bx, WORLD.waterY + 15, bz], 1.7, [1.0, 0.80, 0.35], 8);
+  }
+  // Ice floes drifting down the channel from the glacier snout.
+  let floeSeed = 24681357;
+  const floeRand = () => { floeSeed = (floeSeed * 16807) % 2147483647; return floeSeed / 2147483647; };
+  for (let i = 0; i < 320; i++) {
+    const z = -1280 + floeRand() * 3300;
+    const x = channelCenterX(z) + (floeRand() - 0.5) * 560;
+    if (terrainHeight(x, z) > 5) continue;
+    const s = 3 + floeRand() * 9;
+    g.box([x, WORLD.waterY + 0.7, z], [s, 0.9, s * (0.5 + floeRand() * 0.6)],
+          floeRand() < 0.3 ? [0.68, 0.82, 0.94] : [0.86, 0.92, 0.97],
+          [0, floeRand() * Math.PI, 0]);
+  }
+  // Pine forest.
+  for (const p of pinePositions(720)) {
+    g.cone([p.x, p.y + 2 * p.s, p.z], 6.6 * p.s, 20 * p.s, PINE, 6);
+    g.cone([p.x, p.y + 12 * p.s, p.z], 4.5 * p.s, 14 * p.s, [0.13, 0.36, 0.21], 6);
+    g.cylinder([p.x, p.y + 1.5 * p.s, p.z], 0.7 * p.s, 0.9 * p.s, 4 * p.s, WOOD, [0, 0, 0], 5);
+  }
+  // Shore boulders and scree scattered over the low ground.
+  for (let i = 0; i < 300; i++) {
+    const x = (floeRand() - 0.5) * 4000, z = (floeRand() - 0.5) * 4000;
+    const y = terrainHeight(x, z);
+    if (y < 6 || y > 300) continue;
+    const s = 2.5 + floeRand() * 6;
+    g.box([x, y + s * 0.35, z], [s, s * 0.62, s * 0.8],
+          floeRand() < 0.5 ? [0.42, 0.45, 0.49] : [0.55, 0.56, 0.58],
+          [floeRand() * 0.6 - 0.3, floeRand() * 3, floeRand() * 0.6 - 0.3]);
+  }
+  // Clouds: flattened white clusters drifting over the fjord, low
+  // enough to give the sky structure from the cockpit.
+  for (let i = 0; i < 30; i++) {
+    const x = (rand() - 0.5) * 3800, z = (rand() - 0.5) * 3800, y = 520 + rand() * 280;
     const n = 3 + Math.floor(rand() * 3);
     for (let k = 0; k < n; k++)
       g.sphere([x + (rand() - 0.5) * 190, y + (rand() - 0.5) * 26, z + (rand() - 0.5) * 90],
-               40 + rand() * 46, [1.0, 0.99, 0.98], 10, 0.42);
+               30 + rand() * 42, [1.0, 0.99, 0.98], 12, 0.56);
+  }
+  // Cloud banks hugging the east ridge and the glacier snout.
+  for (const [cx, cy, cz] of [[760, 540, -520], [980, 610, -120], [-820, 580, -700],
+                              [240, 640, -1560], [-420, 520, 420], [860, 500, 760]]) {
+    for (let k = 0; k < 5; k++)
+      g.sphere([cx + (rand() - 0.5) * 260, cy + 70 + (rand() - 0.5) * 34, cz + (rand() - 0.5) * 110],
+               34 + rand() * 40, [1.0, 0.99, 0.98], 12, 0.56);
   }
   return g.arrays();
 }
@@ -348,11 +428,14 @@ export function buildAircraft(g, plane, spec, time) {
   g.cylinder(P(0, 0.05, -3.6), 0.62, 1.02, 1.8, trim, [Math.PI/2 + rot[0], rot[1], rot[2]], 12);
   part([0, 0.78, -1.5], [0.82, 0.55, 1.35], [0.10, 0.20, 0.32]);
   part([0, 0.30, -0.2], [1.08, 0.30, 2.6], trim);
-  // High wing with orange tips and struts.
+  // High wing with orange tips, trim bands and struts.
   const halfWing = spec.wing / 2;
   part([0, 1.12, -0.9], [halfWing, 0.14, 1.05], paint);
   part([-halfWing + 0.7, 1.12, -0.9], [0.75, 0.16, 1.08], trim);
   part([halfWing - 0.7, 1.12, -0.9], [0.75, 0.16, 1.08], trim);
+  part([-halfWing * 0.52, 1.13, -0.9], [0.42, 0.17, 1.08], trim);
+  part([halfWing * 0.52, 1.13, -0.9], [0.42, 0.17, 1.08], trim);
+  part([0, 1.14, -0.9], [1.05, 0.17, 1.08], DARK);
   g.beam(P(-0.9, -0.5, -0.9), P(-2.9, 1.05, -0.9), 0.09, DARK);
   g.beam(P(0.9, -0.5, -0.9), P(2.9, 1.05, -0.9), 0.09, DARK);
   // Tail: fin, rudder stripe, stabiliser.
@@ -427,7 +510,7 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
     this.skyQuad = quad;
-    this.terrain = this.upload(buildTerrainMesh(92));
+    this.terrain = this.upload(buildTerrainMesh(124));
     this.staticScene = this.upload(buildStaticScene());
     const water = new GeoBuilder();
     water.quad([-2300, WORLD.waterY, 2300], [2300, WORLD.waterY, 2300],

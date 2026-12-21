@@ -27,7 +27,7 @@ export class Input {
     });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      this.zoom = Math.max(0.55, Math.min(2.2, this.zoom + Math.sign(e.deltaY) * 0.12));
+      this.zoom = Math.max(0.72, Math.min(2.0, this.zoom + Math.sign(e.deltaY) * 0.12));
     }, { passive: false });
   }
   down(...names) { return names.some((n) => this.keys.has(n)); }
@@ -42,8 +42,8 @@ export class Input {
   }
 }
 export const CONTROLS_HELP = [
-  ['W / S or ↑ / ↓', 'Pitch down / up (stick)'],
-  ['A / D or ← / →', 'Bank left / right'],
+  ['W / S or Up / Down', 'Pitch down / up (stick)'],
+  ['A / D or Left / Right', 'Bank left / right'],
   ['Shift / Ctrl (R / F)', 'Throttle up / down'],
   ['E', 'Hook or release the sling load'],
   ['B or Space', 'Wheel / water brake'],

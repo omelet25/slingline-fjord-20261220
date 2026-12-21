@@ -1,7 +1,8 @@
 // Slingline Fjord — sortie objectives, scoring, PAPI approach lights and
-// landing grades. 14 sorties · 28 objectives · 20 achievements.
-import { loadSwingDegrees } from './flight.js';
-import { WORLD } from './world.js';
+// landing grades. Ring, pickup, deliver, land, survey and rescue targets
+// across 14 sorties and 28 objectives, with 20 achievements.
+import { loadSwingDegrees } from './sling-load-flight-model.js';
+import { WORLD } from './glacier-fjord-world.js';
 
 export function newSortieRun(sortie) {
   return {
